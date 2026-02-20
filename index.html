@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>カード検索</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カード検索システム</title>
+
+<style>
+
+/* ===== 全体 ===== */
+body{
+  margin:0;
+  font-family:sans-serif;
+  background:white;     /* ← 完全白 */
+  color:#222;
+}
+
+/* ===== 入力 ===== */
+input, select, textarea, button{
+  padding:12px;
+  margin:6px;
+  font-size:16px;
+  border-radius:8px;
+  border:1px solid #ccc;
+  background:white;
+}
+
+textarea{
+  height:70px;
+  resize:none;
+}
+
+/* ===== ローディング ===== */
+#loading{
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.3);
+  justify-content:center;
+  align-items:center;
+  z-index:999;
+}
+.spinner{
+  width:50px;
+  height:50px;
+  border:6px solid #ddd;
+  border-top:6px solid #333;
+  border-radius:50%;
+  animation:spin 1s linear infinite;
+}
+@keyframes spin{
+  to{transform:rotate(360deg);}
+}
+
+/* ===== カード表示 ===== */
+#cardList{
+  display:grid;
+  grid-template-columns: repeat(auto-fill,minmax(160px,1fr));
+  gap:12px;
+  padding:12px;
+}
+
+/* カード本体 */
+.card{
+  position:relative;
+  height:250px;
+  border-radius:14px;
+  padding:12px;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-start;
+  cursor:pointer;
+  transition:0.2s;
+  box-shadow:0 4px 10px rgba(0,0,0,0.15);
+  color:white;
+}
+
+.card:hover{
+  transform:scale(1.05);
+}
+
+/* コスト丸 */
+.cost-badge{
+  position:absolute;
+  top:8px;
+  right:8px;
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  background:white;
+  color:black;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold;
+  font-size:18px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.3);
+}
+
+/* 文明色 */
+.fire{ background:#ff6b6b; }
+.water{ background:#4d96ff; }
+.nature{ background:#4caf50; }
+.dark{ background:#6e44ff; }
+.light{ background:#ffd93d; color:black;}
+.multi{ background:#ff6bd6; }
+.zero{ background:#9e9e9e; }
+
+/* ===== モーダル ===== */
+.modal{
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.4);
+  justify-content:center;
+  align-items:center;
+  z-index:1000;
+}
+.modal-content{
+  background:white;   /* ← 白 */
+  color:#222;
+  padding:20px;
+  border-radius:12px;
+  width:90%;
+  max-width:400px;
+}
+
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div></div>
+
+<h2 style="padding:12px;">カード検索</h2>
+
+<!-- 検索 -->
+<div style="padding:10px;">
+<input id="searchName" placeholder="名前">
+<input id="searchCost" type="number" placeholder="コスト">
+<input id="searchEffect" placeholder="効果一部">
+<select id="searchType">
+<option value="">タイプ</option>
+<option>モンスター</option>
+<option>進化モンスター</option>
+<option>REVOモンスター</option>
+<option>スペル</option>
+<option>マテリアル</option>
+<option>マテリアルギア</option>
+</select>
+<select id="searchCivil">
+<option value="">文明</option>
+<option>火</option>
+<option>水</option>
+<option>自然</option>
+<option>闇</option>
+<option>光</option>
+<option>多色</option>
+<option>ゼロ</option>
+</select>
+<button onclick="searchCards()">検索！</button>
+<button onclick="resetSearch()">全リセット</button>
+</div>
+
+<button onclick="openLogin()">管理者ログイン</button>
+<button id="logoutBtn" style="display:none;" onclick="logout()">ログアウト</button>
+
+<!-- 管理者エリア -->
+<div id="adminArea" style="display:none;padding:10px;">
+<h3>カード追加</h3>
+<input id="name" placeholder="名前">
+<input id="cost" type="number" placeholder="コスト">
+<select id="type">
+<option>モンスター</option>
+<option>進化モンスター</option>
+<option>REVOモンスター</option>
+<option>スペル</option>
+<option>マテリアル</option>
+<option>マテリアルギア</option>
+</select>
+<select id="civil">
+<option>火</option>
+<option>水</option>
+<option>自然</option>
+<option>闇</option>
+<option>光</option>
+<option>多色</option>
+<option>ゼロ</option>
+</select>
+<textarea id="effect" placeholder="効果"></textarea>
+<button id="addBtn" onclick="addCard()">追加</button>
+</div>
+
+<div id="cardList"></div>
+
+<!-- ログインモーダル -->
+<div class="modal" id="loginModal">
+<div class="modal-content">
+<h3>管理者ログイン</h3>
+<input type="password" id="password">
+<button onclick="togglePassword()">表示</button>
+<button onclick="login()">ログイン</button>
+<button onclick="closeLogin()">閉じる</button>
+</div>
+</div>
+
+<!-- 削除モーダル -->
+<div class="modal" id="deleteModal">
+<div class="modal-content">
+<p>このカードを削除しますか？</p>
+<button onclick="confirmDelete()">削除</button>
+<button onclick="closeDelete()">キャンセル</button>
+</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+<script>
+
+// ===== Firebase設定を書き換えて =====
+const firebaseConfig={
+  apiKey:"YOUR_API_KEY",
+  authDomain:"YOUR_AUTH_DOMAIN",
+  projectId:"YOUR_PROJECT_ID"
+};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.firestore();
+
+// ===== 管理者 =====
+let isAdmin=localStorage.getItem("admin")==="true";
+updateUI();
+
+function updateUI(){
+  adminArea.style.display=isAdmin?"block":"none";
+  logoutBtn.style.display=isAdmin?"inline":"none";
+}
+
+function openLogin(){loginModal.style.display="flex";}
+function closeLogin(){loginModal.style.display="none";}
+function togglePassword(){
+  password.type=password.type==="password"?"text":"password";
+}
+function login(){
+  if(password.value==="114514810"){
+    isAdmin=true;
+    localStorage.setItem("admin","true");
+    updateUI();
+    closeLogin();
+  }else alert("パスワード違います");
+}
+function logout(){
+  isAdmin=false;
+  localStorage.removeItem("admin");
+  updateUI();
+}
+
+// ===== カード処理 =====
+let deleteId=null;
+
+async function addCard(){
+  addBtn.disabled=true;
+
+  const n=name.value.trim();
+  if(!n){alert("名前必須");addBtn.disabled=false;return;}
+
+  const exist=await db.collection("cards").where("name","==",n).get();
+  exist.forEach(d=>d.ref.delete());
+
+  await db.collection("cards").add({
+    name:n,
+    cost:cost.value||0,
+    type:type.value,
+    civil:civil.value,
+    effect:effect.value||""
+  });
+
+  name.value="";
+  cost.value="";
+  effect.value="";
+  loadCards();
+  addBtn.disabled=false;
+}
+
+async function loadCards(){
+  showLoading(true);
+  const snap=await db.collection("cards").get();
+  const list=snap.docs.map(d=>({...d.data(),id:d.id}));
+  displayCards(list);
+  showLoading(false);
+}
+
+function displayCards(cards){
+  cardList.innerHTML="";
+  cards.forEach(c=>{
+    const div=document.createElement("div");
+    div.className="card "+civilClass(c.civil);
+    div.innerHTML=`
+      <div class="cost-badge">${c.cost}</div>
+      <b style="margin-top:45px;">${c.name}</b>
+    `;
+    div.onclick=()=>alert(c.effect);
+
+    if(isAdmin){
+      let timer;
+      div.onmousedown=()=>{
+        timer=setTimeout(()=>{
+          deleteId=c.id;
+          deleteModal.style.display="flex";
+        },800);
+      };
+      div.onmouseup=()=>clearTimeout(timer);
+    }
+
+    cardList.appendChild(div);
+  });
+}
+
+function civilClass(c){
+  return {
+    "火":"fire","水":"water","自然":"nature",
+    "闇":"dark","光":"light","多色":"multi","ゼロ":"zero"
+  }[c]||"";
+}
+
+async function confirmDelete(){
+  await db.collection("cards").doc(deleteId).delete();
+  deleteModal.style.display="none";
+  loadCards();
+}
+function closeDelete(){deleteModal.style.display="none";}
+
+function showLoading(f){
+  loading.style.display=f?"flex":"none";
+}
+
+loadCards();
+
+</script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
